@@ -47,6 +47,7 @@ from .helpers import (
     check_basic_auth,
     check_digest_auth,
     secure_cookie,
+    DIGEST_ALGORITHMS,
     H,
     ROBOT_TXT,
     ANGRY_ASCII,
@@ -1092,7 +1093,7 @@ def digest_auth_nostale(qop=None, user="user", passwd="passwd", algorithm="MD5")
       - in: path
         name: algorithm
         type: string
-        description: MD5, SHA-256, SHA-512
+        description: MD5, SHA-256, SHA-512, SHA-512-256
         default: MD5
     produces:
       - application/json
@@ -1128,7 +1129,7 @@ def digest_auth(
       - in: path
         name: algorithm
         type: string
-        description: MD5, SHA-256, SHA-512
+        description: MD5, SHA-256, SHA-512, SHA-512-256
         default: MD5
       - in: path
         name: stale_after
@@ -1147,7 +1148,7 @@ def digest_auth(
         "t",
         "true",
     )
-    if algorithm not in ("MD5", "SHA-256", "SHA-512"):
+    if algorithm not in DIGEST_ALGORITHMS:
         algorithm = "MD5"
 
     if qop not in ("auth", "auth-int"):

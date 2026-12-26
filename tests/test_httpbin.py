@@ -8,11 +8,11 @@ import unittest
 import contextlib
 import json
 from werkzeug.http import parse_dict_header
-from hashlib import md5, sha256, sha512
+import hashlib
 from io import BytesIO
 
 import httpbin
-from httpbin.helpers import parse_multi_value_header
+from httpbin.helpers import H, parse_multi_value_header
 
 
 @contextlib.contextmanager
@@ -41,11 +41,26 @@ def _string_to_base64(string):
 def _hash(data, algorithm):
     """Encode binary data according to specified algorithm, use MD5 by default"""
     if algorithm == 'SHA-256':
-        return sha256(data).hexdigest()
+        name = 'sha256'
     elif algorithm == 'SHA-512':
-        return sha512(data).hexdigest()
+        name = 'sha512'
+    elif algorithm == 'SHA-512-256':
+        name = next(
+            (n for n in ('sha512_256', 'sha512-256') if n in hashlib.algorithms_available),
+            None,
+        )
+        if name is None:
+            raise ValueError('SHA-512-256 is not available')
     else:
-        return md5(data).hexdigest()
+        name = 'md5'
+    return hashlib.new(name, data).hexdigest()
+
+def _supported_algorithms():
+    algorithms = (None, 'MD5', 'SHA-256', 'SHA-512')
+    if any(name in hashlib.algorithms_available for name in ('sha512_256', 'sha512-256')):
+        algorithms += ('SHA-512-256',)
+    return algorithms
+
 
 def _make_digest_auth_header(username, password, method, uri, nonce,
                              realm=None, opaque=None, algorithm=None,
@@ -68,7 +83,7 @@ def _make_digest_auth_header(username, password, method, uri, nonce,
     assert nonce
     assert method
     assert uri
-    assert algorithm in ('MD5', 'SHA-256', 'SHA-512', None)
+    assert algorithm in ('MD5', 'SHA-256', 'SHA-512', 'SHA-512-256', None)
 
     a1 = ':'.join([username, realm or '', password])
     ha1 = _hash(a1.encode('utf-8'), algorithm)
@@ -328,6 +343,14 @@ class HttpbinTestCase(unittest.TestCase):
             )
             self.assertEqual(response.status_code, 401)
 
+    def test_digest_sha512_256_hash(self):
+        if not any(name in hashlib.algorithms_available for name in ('sha512_256', 'sha512-256')):
+            self.skipTest('SHA-512/256 is not available in this Python build')
+        self.assertEqual(
+            H(b'abc', 'SHA-512-256'),
+            '53048e2681941ef99b2e29b76b4c7dabe4c2d0c634fc6d46e0e2f13107e7af23',
+        )
+
     def test_bearer_auth_with_missing_token(self):
         """Sending an 'Authorization: Bearer' header with no token to /bearer should return a 401"""
         response = self.app.get(
@@ -357,7 +380,7 @@ class HttpbinTestCase(unittest.TestCase):
         username = 'user'
         password = 'passwd'
         for qop in None, 'auth', 'auth-int',:
-            for algorithm in None, 'MD5', 'SHA-256', 'SHA-512':
+            for algorithm in _supported_algorithms():
                 for body in None, b'', b'request payload':
                     for stale_after in (None, 1, 4) if algorithm else (None,) :
                         self._test_digest_auth(username, password, qop, algorithm, body, stale_after)
@@ -382,6 +405,10 @@ class HttpbinTestCase(unittest.TestCase):
         unauthorized_response = self._test_digest_auth_first_challenge(uri)
 
         header = unauthorized_response.headers.get('WWW-Authenticate')
+        if algorithm:
+            auth_type, auth_info = header.split(None, 1)
+            self.assertEqual(auth_type, 'Digest')
+            self.assertEqual(parse_dict_header(auth_info)['algorithm'], algorithm)
 
         authorized_response, nonce = self._test_digest_response_for_auth_request(header, username, password, qop, uri, body)
         self.assertEqual(authorized_response.status_code, 200)
@@ -460,7 +487,7 @@ class HttpbinTestCase(unittest.TestCase):
         username = 'user'
         password = 'passwd'
         for qop in None, 'auth', 'auth-int',:
-            for algorithm in None, 'MD5', 'SHA-256', 'SHA-512':
+            for algorithm in _supported_algorithms():
                 for body in None, b'', b'request payload':
                     self._test_digest_auth_wrong_pass(username, password, qop, algorithm, body, 3)
 
