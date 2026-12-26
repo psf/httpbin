@@ -12,7 +12,7 @@ import base64
 import re
 import time
 import os
-from hashlib import md5, sha256, sha512
+import hashlib
 from werkzeug.datastructures import WWWAuthenticate
 from werkzeug.http import dump_header
 
@@ -272,13 +272,27 @@ def check_basic_auth(user, passwd):
 # Digest auth helpers
 # qop is a quality of protection
 
+SHA512_256_NAME = next(
+    (name for name in ("sha512_256", "sha512-256") if name in hashlib.algorithms_available),
+    None,
+)
+DIGEST_ALGORITHMS = ("MD5", "SHA-256", "SHA-512") + (
+    ("SHA-512-256",) if SHA512_256_NAME else ()
+)
+
+
 def H(data, algorithm):
-    if algorithm == 'SHA-256':
-        return sha256(data).hexdigest()
-    elif algorithm == 'SHA-512':
-        return sha512(data).hexdigest()
+    if algorithm == "SHA-256":
+        name = "sha256"
+    elif algorithm == "SHA-512":
+        name = "sha512"
+    elif algorithm == "SHA-512-256":
+        if SHA512_256_NAME is None:
+            raise ValueError("SHA-512-256 is not available in this Python build")
+        name = SHA512_256_NAME
     else:
-        return md5(data).hexdigest()
+        name = "md5"
+    return hashlib.new(name, data).hexdigest()
 
 
 def HA1(realm, username, password, algorithm):
