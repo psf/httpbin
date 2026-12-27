@@ -1648,6 +1648,7 @@ def image():
     tags:
       - Images
     produces:
+      - image/avif
       - image/webp
       - image/svg+xml
       - image/jpeg
@@ -1664,7 +1665,9 @@ def image():
 
     accept = headers["accept"].lower()
 
-    if "image/webp" in accept:
+    if "image/avif" in accept:
+        return image_avif()
+    elif "image/webp" in accept:
         return image_webp()
     elif "image/svg+xml" in accept:
         return image_svg()
@@ -1706,6 +1709,22 @@ def image_jpeg():
     """
     data = resource("images/jackal.jpg")
     return Response(data, headers={"Content-Type": "image/jpeg"})
+
+
+@app.route("/image/avif")
+def image_avif():
+    """Returns a simple AVIF image.
+    ---
+    tags:
+      - Images
+    produces:
+      - image/avif
+    responses:
+      200:
+        description: An AVIF image.
+    """
+    data = resource("images/pig_icon.avif")
+    return Response(data, headers={"Content-Type": "image/avif"})
 
 
 @app.route("/image/webp")
