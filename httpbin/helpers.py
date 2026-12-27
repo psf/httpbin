@@ -67,6 +67,7 @@ Disallow: /deny
 """
 
 ACCEPTED_MEDIA_TYPES = [
+    'image/avif',
     'image/webp',
     'image/svg+xml',
     'image/jpeg',

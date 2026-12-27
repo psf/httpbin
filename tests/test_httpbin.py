@@ -118,6 +118,19 @@ class HttpbinTestCase(unittest.TestCase):
     def test_index(self):   
         response = self.app.get('/', headers={'User-Agent': 'test'})
         self.assertEqual(response.status_code, 200)
+
+    def test_image_avif(self):
+        response = self.app.get('/image/avif')
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers['Content-Type'], 'image/avif')
+        self.assertTrue(response.data.startswith(b'\x00\x00\x00 '))
+        self.assertIn(b'ftyp', response.data[:32])
+        self.assertIn(b'avif', response.data[:32])
+
+    def test_image_accept_avif(self):
+        response = self.app.get('/image', headers={'Accept': 'image/avif,image/webp,*/*'})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers['Content-Type'], 'image/avif')
  
     def get_data(self, response):
         if 'get_data' in dir(response):
